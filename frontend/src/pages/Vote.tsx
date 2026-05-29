@@ -24,8 +24,13 @@ interface WalletRecord {
 export default function Vote() {
   const { pid } = useParams<{ pid: string }>()
   const meta = pid ? findProposal(pid) : undefined
-  const { publicKey, requestTransaction, requestRecordPlaintexts, connected } =
-    useWallet()
+  const {
+    publicKey,
+    requestTransaction,
+    requestRecordPlaintexts,
+    requestRecords,
+    connected,
+  } = useWallet()
   const [ticket, setTicket] = useState<WalletRecord | null>(null)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [debug, setDebug] = useState<string | null>(null)
@@ -33,43 +38,62 @@ export default function Vote() {
 
   // 从钱包拉取本提案对应的未花费 VoteTicket
   const findTicket = useCallback(async () => {
-    if (!requestRecordPlaintexts || !pid) {
-      setStatus({ kind: 'err', msg: '请先连接钱包' })
-      return
-    }
+    if (!pid) return
     setStatus({ kind: 'loading', msg: '正在从钱包读取票券…' })
-    try {
-      const records = (await requestRecordPlaintexts(PROGRAM)) as WalletRecord[]
-      // 诊断：把读到的 record 概要打出来
-      const summary = records.map((r) => ({
-        name: r.recordName,
-        spent: r.spent,
-        pid: r.data?.pid,
-      }))
-      setDebug(
-        `连接地址：${publicKey}\n读到 ${records.length} 条 ${PROGRAM} record：\n` +
-          JSON.stringify(summary, null, 2),
-      )
-      console.log('[anon_vote] records:', records)
 
-      const match = records.find((r) => {
-        if (r.spent) return false
-        const recPid = String(r.data?.pid ?? '').replace('.private', '').trim()
-        return recPid === pid
-      })
-      if (!match) {
-        setStatus({
-          kind: 'err',
-          msg: '没找到该提案的未花费票券。看下方诊断：当前账户名下没有 pid=' + pid + ' 的票券。',
-        })
+    // 先试 requestRecordPlaintexts（需解密权限），失败再退回 requestRecords（密文，权限更宽松）
+    let records: WalletRecord[] = []
+    let via = ''
+    try {
+      if (requestRecordPlaintexts) {
+        records = (await requestRecordPlaintexts(PROGRAM)) as WalletRecord[]
+        via = 'requestRecordPlaintexts'
+      }
+    } catch (e) {
+      console.warn('[anon_vote] requestRecordPlaintexts failed:', e)
+    }
+    if (records.length === 0 && requestRecords) {
+      try {
+        records = (await requestRecords(PROGRAM)) as WalletRecord[]
+        via = 'requestRecords'
+      } catch (e) {
+        setStatus({ kind: 'err', msg: '读取票券失败：' + (e as Error).message })
         return
       }
-      setTicket(match)
-      setStatus({ kind: 'idle' })
-    } catch (e) {
-      setStatus({ kind: 'err', msg: (e as Error).message })
     }
-  }, [requestRecordPlaintexts, pid])
+
+    const summary = records.map((r) => ({
+      name: r.recordName,
+      spent: r.spent,
+      pid: r.data?.pid,
+    }))
+    setDebug(
+      `连接地址：${publicKey}\n读取方式：${via}\n读到 ${records.length} 条 ${PROGRAM} record：\n` +
+        JSON.stringify(summary, null, 2),
+    )
+    console.log('[anon_vote] records:', records)
+
+    // 优先匹配 pid 未花费；密文模式下 data.pid 可能读不到，则退而取第一条未花费
+    const unspent = records.filter((r) => !r.spent)
+    const match =
+      unspent.find((r) => {
+        const recPid = String(r.data?.pid ?? '').replace('.private', '').trim()
+        return recPid === pid
+      }) ?? (unspent.length === 1 ? unspent[0] : undefined)
+
+    if (!match) {
+      setStatus({
+        kind: 'err',
+        msg:
+          records.length === 0
+            ? '钱包没返回任何 ' + PROGRAM + ' 票券（权限或同步问题，见下方诊断）。'
+            : '未能确定 pid=' + pid + ' 的票券，请看诊断里有哪些 record。',
+      })
+      return
+    }
+    setTicket(match)
+    setStatus({ kind: 'idle' })
+  }, [requestRecordPlaintexts, requestRecords, publicKey, pid])
 
   async function castVote(choice: 'vote_yes' | 'vote_no') {
     if (!publicKey || !requestTransaction || !ticket) return

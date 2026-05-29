@@ -34,8 +34,10 @@
 | deploy | ✅ | `at1yrf4kh…vqjgpq` |
 | init | ✅ | `at1v9qken…vruc7r` |
 | open_proposal(100field) | ✅ | `at1gl309y…ytskh6` |
-| issue_ticket ×3 | ✅ | `voters_registered = 3` |
-| vote_yes / vote_no | 逻辑已验证（leo run + 钱包发交易），见「已知问题」 |
+| issue_ticket | ✅ | 给 Alice / Bob / admin 发券 |
+| **vote_yes** | ✅ | 经 Leo Wallet 提交，**链上 `tally_yes[100field] = 1`、`votes_cast = 1`** |
+
+投票完整闭环已在浏览器经 Leo Wallet 跑通：连钱包 → `requestRecords` 读票券 → `vote_yes` 提交 → 链上计数 +1，投票者地址不上链。
 
 ---
 
@@ -124,14 +126,28 @@ npm run dev                     # http://localhost:5173
 
 ---
 
-## 已知问题
+## Demo 截图
 
-1. **前端自动读取 record（`requestRecordPlaintexts`）受 Leo Wallet 权限模型限制**，部分版本会返回 `Permission Not Granted`。
-   投票页提供**手动粘贴票券明文**的兜底入口（从 Leo Wallet 的 Records 复制），绕开该限制即可正常投票。
-   发交易（issue_ticket / vote）本身经钱包验证可正常上链。
+完整投票流程（连接 Leo Wallet → 读票券 → 投票 → 链上计数）：
+
+| | |
+|---|---|
+| 首页提案列表（钱包已连接） | ![home](docs/screenshots/01-home-proposal-list.png) |
+| 投票页·读取票券 | ![step1](docs/screenshots/02-vote-step1-get-ticket.png) |
+| `requestRecords` 成功读到 VoteTicket | ![records](docs/screenshots/06-requestRecords-success.png) |
+| 找到票券·投 Yes/No | ![step2](docs/screenshots/04-vote-step2-ticket-found.png) |
+| 提交中·钱包生成 ZK 证明 | ![submitting](docs/screenshots/05-vote-submitting-zkproof.png) |
+| 投票已提交 | ![submitted](docs/screenshots/07-vote-submitted.png) |
+
+> 截图 `03-permission-not-granted-fallback.png` 记录了下方「已知问题 1」：`requestRecordPlaintexts` 权限受限时的报错，已改用 `requestRecords` 解决。
+
+## 已知问题与处理
+
+1. **前端自动读取 record**：`requestRecordPlaintexts` 受 Leo Wallet 权限模型限制会报 `Permission Not Granted`。
+   **已解决**——改用 `requestRecords`（拿钱包索引的密文 record，权限更宽松，钱包内部解密签名），投票正常跑通。
 
 2. **命令行投票需要 233MB inclusion proving key**，国内网络直连/代理均难稳定下载（服务器不支持断点续传）。
-   因此 CLI 端到端的 `vote_*` 验证未跑通，改用前端 Leo Wallet 路径（插件自带 proving 参数）。
+   因此 CLI 端到端的 `vote_*` 未走 CLI，改用前端 Leo Wallet 路径（插件自带 proving 参数），已成功上链。
 
 ---
 

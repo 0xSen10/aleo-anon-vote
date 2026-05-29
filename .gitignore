@@ -25,3 +25,6 @@ contract/.accounts.env
 *.tsbuildinfo
 frontend/vite.config.js
 frontend/vite.config.d.ts
+
+# CLI tx artifacts
+contract/tx_*/
