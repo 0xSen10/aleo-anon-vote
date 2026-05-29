@@ -1,0 +1,27 @@
+# Leo
+contract/build/
+contract/outputs/
+contract/.env
+contract/leo.lock
+
+# Reference files
+contract/_ref_*.leo
+
+# Node / Vite (后续 frontend/)
+node_modules/
+dist/
+.vite/
+*.log
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+contract/deploy.log
+contract/.accounts.env
+
+# TS build artifacts
+*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts

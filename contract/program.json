@@ -1,0 +1,9 @@
+{
+  "program": "anon_vote.aleo",
+  "version": "0.1.0",
+  "description": "Anonymous voting on Aleo — admin issues VoteTicket records to whitelisted voters; tally is public, voter identity is hidden.",
+  "license": "MIT",
+  "leo": "4.0.2",
+  "dependencies": null,
+  "dev_dependencies": null
+}
